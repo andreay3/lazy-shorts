@@ -8,7 +8,7 @@ from sklearn.inspection import partial_dependence
 from sklearn.tree import plot_tree
 
 from . import core as C
-from .analysis import LAZY_KEY, SI_TERMS, nw_mean
+from .analysis import LAZY_KEY, Q1A_KEY, Q1B_KEY, Q1C_KEY, SI_TERMS, nw_mean, spec
 
 PAL = dict(blue="#257de0", orange="#f47230", aqua="#00b894", yellow="#f2a600", red="#ec4647",
            gray="#9c9c9c", text="#191919", text2="#666666", grid="#ececec")
@@ -32,33 +32,41 @@ def _save(fig, name):
 
 def double_sort(S1):
     """Chart 1: mean car_scaled and squeeze rate per cell, 95% CIs from season-level cell means (NW)."""
+    sp = spec()
+    lab_nb, lab_b = ("Not building (lazy)", "Building (conviction)") if sp["var"] == "dtc" else ("Not building", "Building")
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     for ax, (col, title) in zip(axes, [("car_scaled_w", "Mean car_scaled (winsorized)"),
                                        ("squeeze", "Squeeze rate (car_scaled > 2)")]):
         ci = {}
-        for (dt, g), x in S1[S1["chg_grp"].notna()].groupby(["dtc_t", "chg_grp"]):
+        for (dt, g), x in S1[S1["chg_grp"].notna()].groupby([sp["t_col"], "chg_grp"]):
             r = nw_mean(x.groupby("season")[col].mean())
             ci[(dt, g)] = (r["mean"], 1.96 * r["se"])
         xs, w = np.arange(3), 0.36
-        for j, (g, lab, c) in enumerate([("not_building", "Not building (lazy)", PAL["blue"]),
-                                         ("building", "Building (conviction)", PAL["orange"])]):
+        for j, (g, lab, c) in enumerate([("not_building", lab_nb, PAL["blue"]),
+                                         ("building", lab_b, PAL["orange"])]):
             m = [ci.get((dt, g), (np.nan, np.nan)) for dt in ["low", "mid", "high"]]
             ax.bar(xs + (j - 0.5) * (w + 0.02), [a for a, _ in m], w, color=c, label=lab, yerr=[b for _, b in m],
                    ecolor=PAL["text2"], capsize=3, error_kw=dict(lw=1))
         ax.axhline(0, color="#bbbbbb", lw=1)
-        ax.set_xticks(xs, ["Low DTC", "Mid DTC", "High DTC"])
+        ax.set_xticks(xs, [f"{t} {sp['label']}" for t in ["Low", "Mid", "High"]])
         ax.set_title(title)
-    axes[0].legend(loc="upper left")
-    fig.suptitle(f"Double sort by days-to-cover tercile × short-interest change  [{C.PROFILE}]",
+    axes[0].legend(loc="upper left" if sp["var"] == "dtc" else "upper right")
+    fig.suptitle(f"Double sort by {sp['long_label']} tercile × short-interest change  [{C.PROFILE}]",
                  x=0.01, ha="left", fontsize=10, color=PAL["text2"])
     return _save(fig, "1_double_sort")
 
 
 def car_distribution(S1):
-    """Chart 2: density + right-tail quantiles of car_scaled: lazy vs building (high DTC), and low DTC."""
-    groups = [("High DTC, not building (lazy)", S1[(S1.dtc_t == "high") & (S1.chg_grp == "not_building")], PAL["blue"]),
-              ("High DTC, building", S1[(S1.dtc_t == "high") & (S1.chg_grp == "building")], PAL["orange"]),
-              ("Low DTC (all)", S1[S1.dtc_t == "low"], PAL["aqua"])]
+    """Chart 2: density + right-tail quantiles of car_scaled. DTC run: lazy vs building (high DTC), and low DTC.
+    Turnover run: low & building, low & not building, high & building."""
+    if spec()["var"] == "turnover":
+        groups = [("Low turnover, building", S1[(S1.turn_t == "low") & (S1.chg_grp == "building")], PAL["blue"]),
+                  ("Low turnover, not building", S1[(S1.turn_t == "low") & (S1.chg_grp == "not_building")], PAL["orange"]),
+                  ("High turnover, building", S1[(S1.turn_t == "high") & (S1.chg_grp == "building")], PAL["aqua"])]
+    else:
+        groups = [("High DTC, not building (lazy)", S1[(S1.dtc_t == "high") & (S1.chg_grp == "not_building")], PAL["blue"]),
+                  ("High DTC, building", S1[(S1.dtc_t == "high") & (S1.chg_grp == "building")], PAL["orange"]),
+                  ("Low DTC (all)", S1[S1.dtc_t == "low"], PAL["aqua"])]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4), gridspec_kw=dict(width_ratios=[2, 1]))
     grid, q = np.linspace(-6, 6, 400), np.linspace(0.5, 0.99, 50)
     for lab, g, c in groups:
@@ -89,8 +97,15 @@ def _binscatter(ax, d, x, y, nbins=20):
 
 
 def binscatters(S1):
-    """Chart 3: chg_z within the high-DTC tercile; dtc_rank across all events (20 equal-count bins)."""
+    """Chart 3: chg_z within the high-DTC tercile; dtc_rank across all events (20 equal-count bins).
+    Turnover run: chg_z within the low-turnover tercile; turnover_rank across all events."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    if spec()["var"] == "turnover":
+        _binscatter(axes[0], S1[S1.turn_t == "low"], "chg_z", "car_scaled_w")
+        axes[0].set_title("Low-turnover tercile: car_scaled vs chg_z")
+        _binscatter(axes[1], S1, "turnover_rank", "car_scaled_w")
+        axes[1].set_title("All events: car_scaled vs turnover_rank")
+        return _save(fig, "3_binscatter")
     _binscatter(axes[0], S1[S1.dtc_t == "high"], "chg_z", "car_scaled_w")
     axes[0].set_title("High-DTC tercile: car_scaled vs chg_z")
     _binscatter(axes[1], S1, "dtc_rank", "car_scaled_w")
@@ -99,7 +114,10 @@ def binscatters(S1):
 
 
 def spread_by_season(spread_series):
-    """Chart 4: the lazy-short spread (mean car_scaled) for each season."""
+    """Chart 4: the lazy-short spread (mean car_scaled) for each season.
+    Turnover run: stacked panels for Q1a, Q1b and Q1c."""
+    if spec()["var"] == "turnover":
+        return _spread_panels(spread_series, [Q1A_KEY, Q1B_KEY, Q1C_KEY])
     s = spread_series[(LAZY_KEY, "car_scaled_w")]
     fig, ax = plt.subplots(figsize=(12, 3.8))
     ax.bar(range(len(s)), s.values, 0.8, color=np.where(s.values >= 0, PAL["blue"], PAL["red"]))
@@ -111,20 +129,40 @@ def spread_by_season(spread_series):
     return _save(fig, "4_spread_by_season")
 
 
-def coefficients(models):
+def _spread_panels(spread_series, keys):
+    """Stacked by-season spread panels (shared season axis)."""
+    series = [spread_series[(k, "car_scaled_w")] for k in keys]
+    seasons = sorted(set().union(*[s.index for s in series]))
+    fig, axes = plt.subplots(len(keys), 1, figsize=(12, 2.6 * len(keys)), sharex=True)
+    for ax, k, s in zip(axes, keys, series):
+        s = s.reindex(seasons)
+        ax.bar(range(len(s)), s.values, 0.8, color=np.where(s.fillna(0).values >= 0, PAL["blue"], PAL["red"]))
+        m = s.mean()
+        ax.axhline(m, color=PAL["text2"], lw=1.2, ls="--")
+        ax.axhline(0, color="#bbbbbb", lw=1)
+        ax.set_title(f"{k} (mean car_scaled; dashed = mean {m:+.2f})", fontsize=10)
+    axes[-1].set_xticks(range(len(seasons)), seasons, rotation=70, fontsize=8)
+    fig.tight_layout()
+    return _save(fig, "4_spread_by_season")
+
+
+def coefficients(models, si_terms=SI_TERMS):
     """Chart 5: short-interest coefficients with 95% CIs, with and without controls."""
     fig, ax = plt.subplots(figsize=(7, 3.4))
     for j, (k, c) in enumerate([("(a) SI only", PAL["blue"]), ("(b) + controls", PAL["orange"]),
                                 ("(c) + size interactions", PAL["aqua"])]):
-        r = models[k].loc[SI_TERMS]
-        ax.errorbar(r["coef"], np.arange(len(SI_TERMS)) + (j - 1) * 0.22, xerr=1.96 * r["se"], fmt="o", ms=7,
+        r = models[k].loc[si_terms]
+        ax.errorbar(r["coef"], np.arange(len(si_terms)) + (j - 1) * 0.22, xerr=1.96 * r["se"], fmt="o", ms=7,
                     color=c, elinewidth=2, label=k, markeredgecolor="white", markeredgewidth=1.5)
     ax.axvline(0, color="#bbbbbb", lw=1)
-    ax.set_yticks(range(len(SI_TERMS)), SI_TERMS)
+    ax.set_yticks(range(len(si_terms)), si_terms)
     ax.invert_yaxis()
     ax.set(xlabel="coefficient on car_scaled (95% CI, two-way clustered)",
            title="Short-interest coefficients with and without controls")
-    ax.legend(fontsize=8, loc="lower right")
+    if si_terms == SI_TERMS:
+        ax.legend(fontsize=8, loc="lower right")
+    else:  # turnover run: legend below the axis, clear of the CI lines
+        ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3)
     return _save(fig, "5_coefficients")
 
 

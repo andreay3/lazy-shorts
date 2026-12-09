@@ -3,7 +3,8 @@ import base64
 import re
 
 from . import core as C
-from .analysis import HL_KEY, HNL_KEY, LAZY_KEY, SI_TERMS
+from .analysis import (HL_KEY, HNL_KEY, LAZY_KEY, Q1A_KEY, Q1B_KEY, Q1C_KEY, Q2BT_KEY, Q2T_KEY, SI_TERMS,
+                       TURN_SI_TERMS)
 
 
 def _sp(tab, spread, outcome="mean car_scaled"):
@@ -104,6 +105,115 @@ Dropping momentum → L−S {ts.drop.loc['drop momentum', 'ls_mean_per_season']:
   the company's first SEC filing or first yfinance trading day are dropped; reuse inside that window would go undetected.
   This also drops pre-redomicile history for companies that re-registered under a new CIK.
 """
+
+
+def findings_markdown_turnover(counts, dropped_px, lag_days, sorts, reg):
+    """Findings for sort_var = "turnover": Q1-Q3 relabelled, Q4 points back to the DTC run."""
+    ev = sorts["ev"]
+    S, c = sorts["spreads"], sorts["cells"]
+    ra, rb = reg["models"]["(a) SI only"], reg["models"]["(b) + controls"]
+    lg = reg["logit"]
+    logit_line = (f"Squeeze logit (FE = {reg['logit_fe']}): turnover_rank:chg_z {lg.loc['turnover_rank:chg_z', 'coef']:+.3f} "
+                  f"(t {lg.loc['turnover_rank:chg_z', 't']:.2f}), turnover_rank {lg.loc['turnover_rank', 'coef']:+.3f} "
+                  f"(t {lg.loc['turnover_rank', 't']:.2f}), dtc_rank {lg.loc['dtc_rank', 'coef']:+.3f} (t {lg.loc['dtc_rank', 't']:.2f}).") \
+        if lg is not None else "Squeeze logit did not converge (too few squeezes for the fixed effects)."
+    vif = reg["vif"]
+    pilot = C.PROFILE == "pilot"
+    corr_pooled = ev[["turnover_rank", "dtc_rank"]].corr().iloc[0, 1]
+    corr_season = ev.groupby("season").apply(lambda g: g["turnover_rank"].corr(g["dtc_rank"])).mean()
+    cell = lambda t, g, k: c.loc[(t, g), k]
+    fmt = lambda r, k: f"{r.loc[k, 'coef']:+.3f} ({r.loc[k, 't']:.2f})" if k in r.index else "–"
+    reg_rows = "\n".join(f"| {k} | {fmt(ra, k)} | {fmt(rb, k)} |" for k in TURN_SI_TERMS + ["dtc_rank"])
+    pilot_note = ("\n> **Pilot run, exploratory only.** ~33 stocks, ~5 events per sort cell per season. This turnover hypothesis "
+                  "was chosen *after* seeing the pilot decision tree (which split on turnover, then chg_z), so the pilot cannot "
+                  "test it: these numbers are in-sample and exploratory. Every pilot stock is still listed today (survivorship).\n"
+                  if pilot else
+                  "\n> **Note.** This turnover hypothesis was chosen after seeing the pilot decision tree, so pilot results were "
+                  "exploratory only; this run is the test.\n")
+    return f"""# Findings: does short-interest building matter more for low-turnover stocks?  (profile: `{C.PROFILE}`, sort: turnover)
+{pilot_note}
+Same pipeline as the DTC run, but the level sort uses **turnover** (20-day average volume / shares outstanding),
+ranked within season (`turnover_rank`), instead of days-to-cover. Building = `chg_z` > 0, not building = `chg_z` ≤ 0.
+
+Sample: **{len(ev):,} earnings events** with turnover, {ev.ticker.nunique()} stocks, {ev.season.nunique()} seasons
+({ev.season.min()}–{ev.season.max()}). Counts at each filter step: {', '.join(f'{k} {v:,}' for k, v in counts.items())};
+then {counts['final_events'] - len(ev):,} events dropped for missing turnover.
+Look-ahead check: 0 events use a FINRA release published on or after the event day (asserted in the notebook).
+
+**corr(turnover_rank, dtc_rank)** = {corr_pooled:+.2f} pooled ({corr_season:+.2f} average within season).
+
+## Q1: does building help in low-turnover stocks and hurt in high-turnover stocks?
+Thesis: Q1a > 0, Q1b < 0, so Q1c = Q1a − Q1b > 0.
+
+| | building | not building |
+|---|---|---|
+| low turnover, mean `car_scaled` | {cell('low', 'building', 'mean_car_scaled'):+.3f} | {cell('low', 'not_building', 'mean_car_scaled'):+.3f} |
+| high turnover, mean `car_scaled` | {cell('high', 'building', 'mean_car_scaled'):+.3f} | {cell('high', 'not_building', 'mean_car_scaled'):+.3f} |
+| low turnover, squeeze rate | {cell('low', 'building', 'squeeze_rate'):.1%} | {cell('low', 'not_building', 'squeeze_rate'):.1%} |
+| high turnover, squeeze rate | {cell('high', 'building', 'squeeze_rate'):.1%} | {cell('high', 'not_building', 'squeeze_rate'):.1%} |
+| low turnover, median `car_scaled` | {cell('low', 'building', 'median_car_scaled'):+.3f} | {cell('low', 'not_building', 'median_car_scaled'):+.3f} |
+| high turnover, median `car_scaled` | {cell('high', 'building', 'median_car_scaled'):+.3f} | {cell('high', 'not_building', 'median_car_scaled'):+.3f} |
+
+* Q1a low turnover, building − not building: {_sp(S, Q1A_KEY)}: **{_verdict(S.loc[(Q1A_KEY, 'mean car_scaled'), 't'])}**.
+* Q1b high turnover, building − not building: {_sp(S, Q1B_KEY)}: **{_verdict(S.loc[(Q1B_KEY, 'mean car_scaled'), 't'])}**.
+* Q1c interaction (Q1a − Q1b): {_sp(S, Q1C_KEY)}: **{_verdict(S.loc[(Q1C_KEY, 'mean car_scaled'), 't'])}**.
+* Squeeze-rate spreads: Q1a {_sp(S, Q1A_KEY, 'squeeze rate')}; Q1b {_sp(S, Q1B_KEY, 'squeeze rate')}; Q1c {_sp(S, Q1C_KEY, 'squeeze rate')}.
+* Robustness (Q1c): chg_z terciles {_sp(sorts['spreads_terciles'], Q1C_KEY)}; quarter change {_sp(sorts['spreads_quarter'], Q1C_KEY)};
+  Δ SI % of shares {_sp(sorts['spreads_pct_shares'], Q1C_KEY)}. Within size terciles: `tables/sort_spreads_size.csv`.
+
+![double sort](figures/1_double_sort.png)
+![distribution](figures/2_car_distribution.png)
+![by season](figures/4_spread_by_season.png)
+
+## Q2: low- vs high-turnover stocks
+* Low − high turnover (all): {_sp(S, Q2T_KEY)}: **{_verdict(S.loc[(Q2T_KEY, 'mean car_scaled'), 't'])}**.
+* Low turnover & building − high turnover (all): {_sp(S, Q2BT_KEY)}.
+
+![binscatter](figures/3_binscatter.png)
+
+## Q3: does it survive controls (including days-to-cover)?
+Controls: log market cap, momentum, run-up, 60-day vol and `dtc_rank` (raw turnover is dropped because it is the sort
+variable). `turnover_rank` and `dtc_rank` stay on their 0–1 rank scale; other controls are per 1 SD. t-stats two-way
+clustered by firm and season.
+
+| term | (a) coef (t) | (b) coef (t) |
+|---|---|---|
+{reg_rows}
+
+The turnover thesis predicts a **negative** `turnover_rank:chg_z` coefficient (building helps more when turnover is low).
+Max VIF {vif.max():.2f} ({vif.idxmax()}), so collinearity among features is {'mild' if vif.max() < 5 else 'material'}.
+{logit_line}
+Full tables: `tables/regressions.csv`, `tables/vif.csv`, `tables/correlations.csv`.
+
+![coefficients](figures/5_coefficients.png)
+
+## Q4: decision tree
+Not re-run for the turnover sort. See the DTC run's Q4 results in [`../findings.md`](../findings.md).
+
+## Limitations
+* **Hypothesis chosen after looking.** The turnover × building idea comes from the pilot decision tree, so pilot results
+  are exploratory; only out-of-sample data (e.g. the full industrials run) can test it.
+* **Survivorship bias.** The universe comes from SEC's *current* ticker list and yfinance, which mostly lacks delisted names
+  ({len(dropped_px)} universe names had no yfinance prices and were dropped). {'Pilot stocks are all current listings by construction.' if pilot else ''}
+* **Turnover denominator.** Shares outstanding is the latest SEC value filed before the event, so it can be up to a quarter stale.
+* **FINRA revisions.** The API returns revised values (`revisionFlag = R`, {ev['r1_revised'].mean():.1%} of R1 records), which were not
+  public at the original publication date: a small look-ahead bias.
+* **Short-interest lag.** With settlement + 8 trading days to publication, the median R1 settles {lag_days.median():.0f} calendar days before the
+  event, so the final 1–2 weeks of shorting before the print are invisible.
+* **Industry definition** is by SIC code (config ranges), which is coarse and can differ from GICS.
+* **No earnings-surprise control**: free consensus estimates aren't available, so the surprise is in the error term.
+* `turnover_rank` (like `dtc_rank`) is ranked within the season, including firms that report later in the same season.
+* Item 2.02 8-K acceptance time is a proxy for the release time; intraday acceptances are assigned to that day.
+* FINRA matches by symbol, and symbols get reused. FINRA rows dated before the company's first SEC filing or first
+  yfinance trading day are dropped; reuse inside that window would go undetected.
+"""
+
+
+def findings(ev, counts, dropped_px, lag_days, sorts, reg, ts=None):
+    """findings.md text for the current run (DTC: Q1-Q4; turnover: Q1-Q3, Q4 points to the DTC run)."""
+    if C.SORT_VAR == "dtc":
+        return findings_markdown(ev, counts, dropped_px, lag_days, sorts, reg, ts)
+    return findings_markdown_turnover(counts, dropped_px, lag_days, sorts, reg)
 
 
 def write_findings(md):

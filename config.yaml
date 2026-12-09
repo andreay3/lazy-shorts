@@ -3,6 +3,11 @@
 # Select the profile at the top of lazy_shorts.ipynb (PROFILE = "pilot" | "full"),
 # or with the environment variable LAZY_PROFILE.
 
+# Level variable for the double sort / regressions (Parts 1-2): "dtc" (default) or "turnover".
+# Override with env var LAZY_SORT_VAR. Turnover outputs go to output/<profile>/turnover/ (full: output/turnover/).
+# The decision tree (Part 3) only runs with "dtc".
+sort_var: dtc
+
 sec:
   # SEC requires a descriptive User-Agent with contact info ("Name purpose email").
   # Keep the real value out of git: put it in config.local.yaml (gitignored), e.g.

@@ -12,11 +12,43 @@ from . import core  # not "as C": patsy formulas use C(...)
 from .panel import tercile
 
 DTC_LBL = {0: "low", 1: "mid", 2: "high"}
+# ---- DTC run (sort_var = "dtc")
 LAZY_KEY = "Q1 lazy spread: high&not-building − high&building"
 HL_KEY = "Q2 high DTC − low DTC (all)"
 HNL_KEY = "Q2 high&not-building − low DTC"
 CONTROLS = ["log_mcap", "momentum", "runup", "vol60", "turnover"]
 SI_TERMS = ["dtc_rank", "chg_z", "dtc_rank:chg_z"]
+# ---- turnover run (sort_var = "turnover")
+Q1A_KEY = "Q1a low turnover: building − not building"
+Q1B_KEY = "Q1b high turnover: building − not building"
+Q1C_KEY = "Q1c interaction: Q1a − Q1b"
+Q2T_KEY = "Q2 low turnover (all) − high turnover (all)"
+Q2BT_KEY = "Q2b low turnover & building − high turnover (all)"
+TURN_CONTROLS = ["log_mcap", "momentum", "runup", "vol60", "dtc_rank"]  # raw turnover removed: it is the sort variable
+TURN_SI_TERMS = ["turnover_rank", "chg_z", "turnover_rank:chg_z"]
+
+SPECS = {
+    "dtc": dict(var="dtc", rank_col="dtc_rank", t_col="dtc_t", label="DTC", long_label="days-to-cover",
+                si_terms=SI_TERMS, controls=CONTROLS, zwin_controls=CONTROLS),
+    # dtc_rank stays on its 0-1 scale as a control so its coefficient is comparable with the DTC run
+    "turnover": dict(var="turnover", rank_col="turnover_rank", t_col="turn_t", label="turnover", long_label="turnover",
+                     si_terms=TURN_SI_TERMS, controls=TURN_CONTROLS, zwin_controls=["log_mcap", "momentum", "runup", "vol60"]),
+}
+
+
+def spec():
+    """Sorting-variable spec for the current run (core.SORT_VAR)."""
+    return SPECS[core.SORT_VAR]
+
+
+def prepare(ev):
+    """Turnover run: drop events with missing turnover; turnover_rank = within-season pct rank (dtc_rank analogue).
+    DTC run: unchanged."""
+    if spec()["var"] != "turnover":
+        return ev
+    ev = ev[ev["turnover"].notna()].copy()
+    ev["turnover_rank"] = ev.groupby("season")["turnover"].rank(pct=True)
+    return ev
 
 
 def nw_mean(series, lags=None):
@@ -30,19 +62,19 @@ def nw_mean(series, lags=None):
 
 
 # ================================================================ Part 1: double sort
-def add_sort(df, chg_col="chg_z", by=("season",)):
-    """dtc terciles within `by`; within each tercile split chg_col by sign (chg_grp) and terciles (chg_t)."""
-    d = df[df["dtc_rank"].notna()].copy()
+def add_sort(df, chg_col="chg_z", by=("season",), rank_col="dtc_rank", t_col="dtc_t"):
+    """Terciles of rank_col within `by`; within each tercile split chg_col by sign (chg_grp) and terciles (chg_t)."""
+    d = df[df[rank_col].notna()].copy()
     by = list(by)
-    d["dtc_t"] = d.groupby(by)["dtc_rank"].transform(tercile).map(DTC_LBL)
+    d[t_col] = d.groupby(by)[rank_col].transform(tercile).map(DTC_LBL)
     d["chg_grp"] = np.where(d[chg_col].isna(), None, np.where(d[chg_col] > 0, "building", "not_building"))
-    d["chg_t"] = d.groupby(by + ["dtc_t"])[chg_col].transform(tercile).map({0: "chg_low", 1: "chg_mid", 2: "chg_high"})
+    d["chg_t"] = d.groupby(by + [t_col])[chg_col].transform(tercile).map({0: "chg_low", 1: "chg_mid", 2: "chg_high"})
     return d
 
 
-def cell_table(d, grp="chg_grp"):
+def cell_table(d, grp="chg_grp", t_col="dtc_t"):
     x = d[d[grp].notna()]
-    t = x.groupby(["dtc_t", grp]).agg(
+    t = x.groupby([t_col, grp]).agg(
         N=("car", "size"), mean_car_scaled=("car_scaled_w", "mean"), median_car_scaled=("car_scaled", "median"),
         mean_car=("car_w", "mean"), squeeze_rate=("squeeze", "mean"), crash_rate=("crash", "mean"),
         mean_car_2_20=("car_2_20_w", "mean"))
@@ -53,35 +85,67 @@ def season_spread(d, mask_a, mask_b, col):
     return (d[mask_a].groupby("season")[col].mean() - d[mask_b].groupby("season")[col].mean()).dropna()
 
 
+OUTCOMES = [("car_scaled_w", "mean car_scaled"), ("squeeze", "squeeze rate"), ("car_w", "mean car")]
+
+
 def spread_table(d, grp="chg_grp", lazy="not_building", build="building"):
+    """DTC run spreads (Q1 lazy spread, Q2 high - low)."""
     hi, lo = d["dtc_t"].eq("high"), d["dtc_t"].eq("low")
     specs = {LAZY_KEY: (hi & d[grp].eq(lazy), hi & d[grp].eq(build)),
              HL_KEY: (hi, lo),
              HNL_KEY: (hi & d[grp].eq(lazy), lo)}
     rows, series = [], {}
     for name, (a, b) in specs.items():
-        for col, lab in [("car_scaled_w", "mean car_scaled"), ("squeeze", "squeeze rate"), ("car_w", "mean car")]:
+        for col, lab in OUTCOMES:
             s = season_spread(d, a, b, col)
             series[(name, col)] = s
             rows.append(dict(spread=name, outcome=lab, **nw_mean(s)))
     return pd.DataFrame(rows).set_index(["spread", "outcome"]), series
 
 
+def spread_table_turnover(d, grp="chg_grp", notb="not_building", build="building", t_col="turn_t"):
+    """Turnover run spreads: Q1a/Q1b building − not building in low / high turnover, Q1c = Q1a − Q1b per season,
+    Q2 low − high turnover, Q2b low & building − high."""
+    hi, lo = d[t_col].eq("high"), d[t_col].eq("low")
+    pairs = {Q1A_KEY: (lo & d[grp].eq(build), lo & d[grp].eq(notb)),
+             Q1B_KEY: (hi & d[grp].eq(build), hi & d[grp].eq(notb)),
+             Q2T_KEY: (lo, hi),
+             Q2BT_KEY: (lo & d[grp].eq(build), hi)}
+    rows, series = [], {}
+    for col, lab in OUTCOMES:
+        s = {name: season_spread(d, a, b, col) for name, (a, b) in pairs.items()}
+        s[Q1C_KEY] = (s[Q1A_KEY] - s[Q1B_KEY]).dropna()
+        for name in [Q1A_KEY, Q1B_KEY, Q1C_KEY, Q2T_KEY, Q2BT_KEY]:
+            series[(name, col)] = s[name]
+            rows.append(dict(spread=name, outcome=lab, **nw_mean(s[name])))
+    tab = pd.DataFrame(rows).set_index(["spread", "outcome"])
+    order = [Q1A_KEY, Q1B_KEY, Q1C_KEY, Q2T_KEY, Q2BT_KEY]
+    return tab.reindex(pd.MultiIndex.from_product([order, [lab for _, lab in OUTCOMES]], names=tab.index.names)), series
+
+
 def run_sorts(ev):
-    """All Part 1 sorts. Tables are also written to output/.../tables."""
-    r = {}
-    r["S1"] = add_sort(ev, "chg_z")
-    r["cells"] = cell_table(r["S1"])
-    r["spreads"], r["spread_series"] = spread_table(r["S1"])
-    r["cells_terciles"] = cell_table(r["S1"], "chg_t")
-    r["spreads_terciles"], _ = spread_table(r["S1"], "chg_t", "chg_low", "chg_high")
-    sq = add_sort(ev, "chg_z_q")
-    r["cells_quarter"] = cell_table(sq)
-    r["spreads_quarter"], _ = spread_table(sq)
-    r["spreads_pct_shares"], _ = spread_table(add_sort(ev, "si_pct_shares_chg"))
+    """All Part 1 sorts for the current sort variable. Tables are also written to output/.../tables."""
+    sp = spec()
+    ev = prepare(ev)
+    srt = lambda df, chg: add_sort(df, chg, rank_col=sp["rank_col"], t_col=sp["t_col"])
+    cells = lambda d, grp="chg_grp": cell_table(d, grp, t_col=sp["t_col"])
+    if sp["var"] == "dtc":
+        spreads = spread_table
+    else:
+        spreads = lambda d, grp="chg_grp", a="not_building", b="building": spread_table_turnover(d, grp, a, b, sp["t_col"])
+    r = {"spec": sp, "ev": ev}
+    r["S1"] = srt(ev, "chg_z")
+    r["cells"] = cells(r["S1"])
+    r["spreads"], r["spread_series"] = spreads(r["S1"])
+    r["cells_terciles"] = cells(r["S1"], "chg_t")
+    r["spreads_terciles"], _ = spreads(r["S1"], "chg_t", "chg_low", "chg_high")
+    sq = srt(ev, "chg_z_q")
+    r["cells_quarter"] = cells(sq)
+    r["spreads_quarter"], _ = spreads(sq)
+    r["spreads_pct_shares"], _ = spreads(srt(ev, "si_pct_shares_chg"))
     size_rows = []
     for sz in ["small", "mid", "large"]:
-        st, _ = spread_table(add_sort(ev[ev["size_t"] == sz], "chg_z"))
+        st, _ = spreads(srt(ev[ev["size_t"] == sz], "chg_z"))
         size_rows.append(st.xs("mean car_scaled", level=1).assign(size=sz))
     r["spreads_size"] = pd.concat(size_rows).reset_index().set_index(["size", "spread"])
     for k in ["cells", "spreads", "cells_terciles", "spreads_terciles", "cells_quarter", "spreads_quarter",
@@ -98,8 +162,9 @@ def _zwin(x, p):
 
 def regression_sample(ev):
     """Events with all regressors; controls winsorized 1/99% and standardized (coefficients per 1 SD)."""
-    R = ev.dropna(subset=["car_scaled_w", "dtc_rank", "chg_z"] + CONTROLS).copy()
-    for c in CONTROLS:
+    sp = spec()
+    R = prepare(ev).dropna(subset=["car_scaled_w", sp["rank_col"], "chg_z"] + sp["controls"]).copy()
+    for c in sp["zwin_controls"]:
         R[c] = _zwin(R[c], core.CFG["features"]["control_winsor_pct"])
     R["firm"] = R["ticker"]
     return R
@@ -158,20 +223,22 @@ def coef_table(res):
 
 def run_regressions(ev):
     """(a) SI terms, (b) + controls, (c) + size-tercile interactions; squeeze logit; VIF; correlations."""
+    sp = spec()
+    rk, si_terms, controls = sp["rank_col"], sp["si_terms"], sp["controls"]
     R = regression_sample(ev)
-    base = "dtc_rank + chg_z + dtc_rank:chg_z"
-    ctrl = " + ".join(CONTROLS)
+    base = f"{rk} + chg_z + {rk}:chg_z"
+    ctrl = " + ".join(controls)
     sz = "C(size_t, Treatment('mid'))"
     models = {"(a) SI only": f"car_scaled_w ~ {base} + C(season)",
               "(b) + controls": f"car_scaled_w ~ {base} + {ctrl} + C(season)",
-              "(c) + size interactions": f"car_scaled_w ~ {base} + {ctrl} + {sz} + dtc_rank:{sz} + chg_z:{sz} + C(season)"}
-    out = {"sample": R, "models": {k: fit_ols(f, R) for k, f in models.items()}}
+              "(c) + size interactions": f"car_scaled_w ~ {base} + {ctrl} + {sz} + {rk}:{sz} + chg_z:{sz} + C(season)"}
+    out = {"sample": R, "si_terms": si_terms, "models": {k: fit_ols(f, R) for k, f in models.items()}}
     out["logit"], out["logit_fe"] = fit_logit(f"{base} + {ctrl}", R)
     out["table"] = coef_table({**out["models"], f"logit squeeze (FE={out['logit_fe']})": out["logit"]})
     a, b = out["models"]["(a) SI only"], out["models"]["(b) + controls"]
-    out["shift"] = pd.DataFrame({"(a) SI only": a.loc[SI_TERMS, "coef"], "(b) + controls": b.loc[SI_TERMS, "coef"]})
+    out["shift"] = pd.DataFrame({"(a) SI only": a.loc[si_terms, "coef"], "(b) + controls": b.loc[si_terms, "coef"]})
     out["shift"]["change"] = out["shift"].iloc[:, 1] - out["shift"].iloc[:, 0]
-    feats = ["dtc_rank", "chg_z", "chg_z_q"] + CONTROLS
+    feats = [rk, "chg_z", "chg_z_q"] + controls
     Xc = sm.add_constant(R[feats].dropna())
     out["vif"] = pd.Series([variance_inflation_factor(Xc.values, i) for i in range(1, Xc.shape[1])],
                            index=feats, name="VIF")

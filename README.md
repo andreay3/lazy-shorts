@@ -30,6 +30,24 @@ All settings live in `config.yaml`: SIC ranges, FINRA publication lag, threshold
 pilot/full profiles. `config.local.yaml` (gitignored) overrides it, and the `SEC_USER_AGENT` env var also works. Every raw download is cached under `data/raw/` (SEC and
 FINRA as gzipped JSON, prices as parquet), so later runs don't call the APIs again.
 
+## Turnover variant (`sort_var`)
+
+`sort_var: turnover` in `config.yaml` (or `LAZY_SORT_VAR=turnover`) reruns the double sort, regressions and findings
+with turnover (20-day average volume / shares outstanding, ranked within season) in place of days-to-cover:
+
+* Spreads: Q1a/Q1b = building − not building in low / high turnover, Q1c = Q1a − Q1b, Q2 = low − high turnover,
+  Q2b = low & building − high.
+* Regressions use `turnover_rank`, `chg_z`, `turnover_rank:chg_z`. Raw turnover is dropped from the controls and
+  `dtc_rank` is added.
+* The decision tree (Q4) is skipped (`%%dtc_only` cells). The findings link back to the DTC run's Q4.
+* Outputs go to `output/<profile>/turnover/`, so the DTC outputs are never overwritten.
+
+The turnover hypothesis came from the pilot tree, so the pilot turnover results are exploratory only.
+
+```bash
+LAZY_PROFILE=pilot LAZY_SORT_VAR=turnover jupyter nbconvert --to notebook --execute lazy_shorts.ipynb     --output-dir output/pilot/turnover --output lazy_shorts_turnover.ipynb --ExecutePreprocessor.timeout=-1
+```
+
 ## Outputs
 
 | path | contents |
