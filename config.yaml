@@ -1,0 +1,120 @@
+# Lazy-shorts earnings study: all settings live here.
+# Base settings apply to every profile; `profiles.<name>` overrides them.
+# Select the profile at the top of lazy_shorts.ipynb (PROFILE = "pilot" | "full"),
+# or with the environment variable LAZY_PROFILE.
+
+sec:
+  # SEC requires a descriptive User-Agent with contact info ("Name purpose email").
+  # Keep the real value out of git: put it in config.local.yaml (gitignored), e.g.
+  #   sec:
+  #     user_agent: "Jane Doe research jane@example.com"
+  # or set the SEC_USER_AGENT environment variable.
+  user_agent: ""
+  max_requests_per_second: 8          # SEC limit is 10/s; stay under it
+  company_tickers_url: "https://www.sec.gov/files/company_tickers.json"
+  submissions_url: "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+  submissions_file_url: "https://data.sec.gov/submissions/{name}"
+  # dei:EntityCommonStockSharesOutstanding from the XBRL API (companyconcept endpoint =
+  # the same companyfacts data, one concept at a time, ~100x smaller downloads)
+  shares_concept_url: "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik:010d}/{taxonomy}/{concept}.json"
+  earnings_item: "2.02"
+  earnings_forms: ["8-K"]
+
+finra:
+  url: "https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest"
+  page_limit: 5000
+  requests_per_second: 3
+  publication_lag_bdays: 8            # release counts as public on settlementDate + 8 business days
+  min_trading_days_before_event: 1    # publication must be >= this many trading days before event day
+
+prices:
+  history_start: "2016-06-01"         # need t-252 for events from 2018-03-01
+  market_etfs: ["SPY"]
+  retry_failed: false                 # re-try tickers yfinance returned nothing for
+
+sample:
+  start_date: "2018-03-01"
+  end_date: null                      # null = latest available
+  finra_history_start: "2017-12-29"
+  min_price: 5.0
+  min_dollar_volume_20d: 1000000
+
+industrials:
+  sic_include: [[1500, 1799], [3400, 3599], [3600, 3699], [3700, 3799], [3800, 3829],
+                [4000, 4799], [7380, 7389], [8700, 8749]]
+  sic_exclude: [[3670, 3679], [3711, 3711]]
+  exchanges: ["NYSE", "Nasdaq", "NYSE American", "NYSE MKT", "NYSE Arca", "CBOE"]
+
+features:
+  chg_window: 24          # prior release-to-release changes used for the stock's own z-score
+  chg_min_obs: 12
+  q_releases: 6           # RQ = release ~6 releases (one quarter) before R1
+  q_min_prior: 4          # min non-overlapping prior 6-release changes for the time-series z
+  q_max_prior: 8
+  z_clip: 4.0
+  winsor_pct: 0.01        # car / car_scaled winsorized per season at 1st/99th pct
+  control_winsor_pct: 0.01
+
+outcome:
+  window: [-1, 1]
+  drift_window: [2, 20]
+  squeeze_threshold: 2.0
+  crash_threshold: -2.0
+
+sorts:
+  nw_lags: 2
+
+regression:
+  logit_fe_fallbacks: ["season", "year", "none"]   # used if season FE logit separates perfectly
+
+tree:
+  features: ["dtc_rank", "chg_z", "chg_z_q", "log_mcap", "momentum", "runup", "vol60", "turnover"]
+  target: "car_scaled_w"
+  max_depth_grid: [2, 3, 4]
+  min_samples_leaf_grid: [300, 500, 1000]
+  validation_seasons: 4   # inner time-based validation: last N training seasons
+  long_threshold: 0.25
+  short_threshold: -0.25
+  min_train_seasons: 8
+  n_bootstrap: 50
+  n_perm_repeats: 10
+  seed: 42
+  run_gbm_shap: true
+
+profiles:
+  pilot:
+    seed: 20241208
+    sectors:            # yfinance info["sector"] -> sector ETF benchmark
+      Technology: XLK
+      Financial Services: XLF
+      Healthcare: XLV
+      Consumer Cyclical: XLY
+      Consumer Defensive: XLP
+      Energy: XLE
+      Industrials: XLI
+      Basic Materials: XLB
+      Utilities: XLU
+      Real Estate: XLRE
+      Communication Services: XLC
+    size_buckets:       # current market cap, USD
+      small: [300000000, 2000000000]
+      mid: [2000000000, 10000000000]
+      large: [10000000000, null]
+    min_8k_events: 8
+    finra_start_by: "2018-01-05"   # first FINRA settlement must be on/before this
+    screen_exchanges: ["NMS", "NYQ", "NGM", "NCM", "ASE"]
+    rebuild_universe: false        # true = redraw config/pilot_universe.csv
+    apply_liquidity_filters: false # pilot: flag, don't drop
+    rank_within: all_pilot
+    spot_check_tickers: ["CAT", "DE", "GE", "UPS"]
+    tree:
+      min_samples_leaf_grid: [50, 100]
+      min_train_seasons: 8
+      n_bootstrap: 50
+  full:
+    benchmark: XLI
+    apply_liquidity_filters: true
+    spot_check_tickers: ["CAT", "DE", "GE", "UPS"]
+    tree:
+      min_samples_leaf_grid: [300, 500, 1000]
+      min_train_seasons: 8

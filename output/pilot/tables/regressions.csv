@@ -1,0 +1,15 @@
+,(a) SI only,(b) + controls,(c) + size interactions,logit squeeze (FE=year)
+"C(size_t, Treatment('mid'))[T.large]",,,-0.210 (-0.68),
+"C(size_t, Treatment('mid'))[T.small]",,,-0.253 (-0.76),
+chg_z,+0.007 (0.04),+0.012 (0.07),-0.206 (-0.94),+0.334 (1.57)
+"chg_z:C(size_t, Treatment('mid'))[T.large]",,,+0.407 (2.33),
+"chg_z:C(size_t, Treatment('mid'))[T.small]",,,+0.125 (0.67),
+dtc_rank,-0.042 (-0.14),-0.081 (-0.30),-0.312 (-0.75),+0.210 (0.53)
+"dtc_rank:C(size_t, Treatment('mid'))[T.large]",,,+0.760 (1.34),
+"dtc_rank:C(size_t, Treatment('mid'))[T.small]",,,+0.063 (0.12),
+dtc_rank:chg_z,-0.070 (-0.20),-0.080 (-0.23),+0.025 (0.07),-0.422 (-1.01)
+log_mcap,,+0.006 (0.07),-0.106 (-0.63),-0.105 (-0.66)
+momentum,,+0.004 (0.05),+0.003 (0.03),-0.035 (-0.27)
+runup,,-0.092 (-0.87),-0.105 (-0.92),-0.173 (-1.59)
+turnover,,-0.197 (-3.18),-0.202 (-2.45),-0.216 (-1.57)
+vol60,,+0.100 (0.92),+0.112 (0.96),-0.389 (-3.38)

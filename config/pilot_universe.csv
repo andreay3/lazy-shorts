@@ -1,0 +1,34 @@
+ticker,cik,sector,size_bucket,market_cap,name,benchmark_etf,n_8k_202,finra_first,finra_name_first,finra_name_last,draws_tried,candidates
+ASUR,884144,Technology,small,364148864,"Asure Software, Inc.",XLK,35,2017-12-29,"Asure Software, Inc Common Sto","Asure Software, Inc Common Sto",3,156
+SMTC,88941,Technology,mid,9328783360,Semtech Corporation,XLK,37,2017-12-29,Semtech Corporation - Common S,Semtech Corporation Common Sto,2,160
+MSI,68505,Technology,large,91955429376,"Motorola Solutions, Inc.",XLK,37,2017-12-29,Motorola Solutions Inc,"Motorola Solutions, Inc. New",2,155
+WSBF,1569994,Financial Services,small,302730080,"Waterstone Financial, Inc.",XLF,36,2017-12-29,"Waterstone Financial, Inc. Com","Waterstone Financial, Inc. Com",1,548
+PRI,1475922,Financial Services,mid,8538626048,"Primerica, Inc.",XLF,37,2017-12-29,Primerica Inc,"PRIMERICA, INC.",3,200
+ACGL,947484,Financial Services,large,33955940352,Arch Capital Group Ltd.,XLF,46,2017-12-29,Arch Capital Group Ltd. - Comm,Arch Capital Group Ltd. Common,2,172
+MYGN,899923,Healthcare,small,552032256,"Myriad Genetics, Inc.",XLV,41,2017-12-29,"Myriad Genetics, Inc. Common S","Myriad Genetics, Inc. Common S",6,259
+SGRY,1638833,Healthcare,mid,3391132416,"Surgery Partners, Inc.",XLV,47,2017-12-29,"Surgery Partners, Inc. Common","Surgery Partners, Inc. Common",3,150
+SYK,310764,Healthcare,large,116316332032,Stryker Corporation,XLV,37,2017-12-29,Stryker,Stryker Corporation,2,109
+MLR,924822,Consumer Cyclical,small,509969056,"Miller Industries, Inc.",XLY,38,2017-12-29,Miller Industries,"Miller Industries, Inc.",1,114
+PENN,921738,Consumer Cyclical,mid,2476311040,"PENN Entertainment, Inc.",XLY,38,2017-12-29,"Penn National Gaming, Inc. Com","PENN Entertainment, Inc. Commo",1,124
+ORLY,898173,Consumer Cyclical,large,72264589312,"O'Reilly Automotive, Inc.",XLY,35,2017-12-29,"O'Reilly Automotive, Inc. - Co","O'Reilly Automotive, Inc. Comm",1,88
+LINC,1286613,Consumer Defensive,small,714901376,Lincoln Educational Services Corporation,XLP,36,2017-12-29,Lincoln Educational Services C,Lincoln Educational Services C,1,54
+PPC,802481,Consumer Defensive,mid,7011208192,Pilgrim's Pride Corporation,XLP,36,2017-12-29,Pilgrim's Pride Corporation -,Pilgrim's Pride Corporation Co,1,42
+MNST,865752,Consumer Defensive,large,86766714880,Monster Beverage Corporation,XLP,36,2017-12-29,Monster Beverage Corporation,Monster Beverage Corporation,5,47
+FTK,928054,Energy,small,937515840,"Flotek Industries, Inc.",XLE,38,2017-12-29,Flotek Industries Inc,"Flotek Industries, Inc.",2,75
+MUR,717423,Energy,mid,4542313984,Murphy Oil Corporation,XLE,39,2017-12-29,Murphy Oil Holding Co,Murphy Oil Corp.,4,59
+FANG,1539838,Energy,large,50586607616,"Diamondback Energy, Inc.",XLE,55,2017-12-29,"Diamondback Energy, Inc. Commm","Diamondback Energy, Inc. Commo",3,56
+CIX,1049606,Industrials,small,615536704,CompX International Inc.,XLI,36,2017-12-29,Comp X International Inc.,Comp X International Inc.,3,172
+HRI,1364479,Industrials,mid,4989727232,Herc Holdings Inc.,XLI,36,2017-12-29,Herc Holdings Inc.,Herc Holdings Inc.,2,150
+TXT,217346,Industrials,large,13818803200,Textron Inc.,XLI,35,2017-12-29,Textron Of Del,"Textron, Inc.",2,138
+NWPX,1001385,Basic Materials,small,830587648,"NWPX Infrastructure, Inc.",XLB,36,2017-12-29,Northwest Pipe Company - Commo,"NWPX Infrastructure, Inc. Comm",1,92
+HCC,1691303,Basic Materials,mid,4269576960,"Warrior Met Coal, Inc.",XLB,32,2017-12-29,"Warrior Met Coal, Inc.","Warrior Met Coal, Inc.",1,70
+IFF,51253,Basic Materials,large,20793745408,International Flavors & Fragrances Inc.,XLB,38,2017-12-29,Intl Flavors Fragrances,International Flavors & Fragra,1,49
+HE,354707,Utilities,small,1355897472,"Hawaiian Electric Industries, Inc.",XLU,36,2017-12-29,Hawaiian Electric Industries,"Hawaiian Electric Industries,",1,13
+NJR,356309,Utilities,mid,5629194752,New Jersey Resources Corporation,XLU,36,2017-12-29,New Jersey Resources,New Jersey Resources Corp,1,31
+ATO,731802,Utilities,large,28991135744,Atmos Energy Corporation,XLU,39,2017-12-29,Atmos Energy,Atmos Energy Corporation,1,44
+MFA,1055160,Real Estate,small,612364224,"MFA Financial, Inc.",XLRE,40,2017-12-29,MFA Financial Inc.,"MFA Financial, Inc",3,81
+APLE,1418121,Real Estate,mid,4758648320,"Apple Hospitality REIT, Inc.",XLRE,38,2017-12-29,"Apple Hospitality REIT, Inc.","Apple Hospitality REIT, Inc.",4,83
+OHI,888491,Real Estate,large,15456510976,"Omega Healthcare Investors, Inc.",XLRE,36,2017-12-29,Omega Healthcare Investors,Omega Healthcare Investors Inc,3,45
+QNST,1117297,Communication Services,small,1214610176,"QuinStreet, Inc.",XLC,38,2017-12-29,"QuinStreet, Inc. - Common Stoc","QuinStreet, Inc. Common Stock",1,57
+NXST,1142417,Communication Services,mid,6813296128,"Nexstar Media Group, Inc.",XLC,36,2017-12-29,"Nexstar Media Group, Inc. Clas","Nexstar Media Group, Inc. Comm",1,45
+NWS,1564708,Communication Services,large,16348077056,News Corporation,XLC,38,2017-12-29,News Corporation Class B Commo,News Corporation Class B Commo,3,48

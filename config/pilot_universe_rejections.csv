@@ -1,0 +1,39 @@
+sector,bucket,ticker,rejected_because
+Technology,small,CLMB,FINRA history (same issuer) too short
+Technology,small,FORTY,only 0 Item 2.02 8-Ks
+Technology,mid,PSN,FINRA history (same issuer) too short
+Technology,large,NET,FINRA history (same issuer) too short
+Financial Services,mid,XP,only 0 Item 2.02 8-Ks
+Financial Services,mid,NP,only 4 Item 2.02 8-Ks
+Financial Services,large,EQH,FINRA history (same issuer) too short
+Healthcare,small,MLYS,FINRA history (same issuer) too short
+Healthcare,small,IVA,only 0 Item 2.02 8-Ks
+Healthcare,small,PHAT,FINRA history (same issuer) too short
+Healthcare,small,ZBIO,FINRA history (same issuer) too short
+Healthcare,small,LMRI,only 5 Item 2.02 8-Ks
+Healthcare,mid,NAMS,FINRA history (same issuer) too short
+Healthcare,mid,TNGX,FINRA history (same issuer) too short
+Healthcare,large,RPRX,FINRA history (same issuer) too short
+Consumer Defensive,large,UL,only 0 Item 2.02 8-Ks
+Consumer Defensive,large,BF-A,FINRA history (same issuer) too short
+Consumer Defensive,large,BUD,only 0 Item 2.02 8-Ks
+Consumer Defensive,large,BG,FINRA history (same issuer) too short
+Energy,small,UROY,only 1 Item 2.02 8-Ks
+Energy,mid,CRGY,FINRA history (same issuer) too short
+Energy,mid,BWLP,only 0 Item 2.02 8-Ks
+Energy,mid,UGP,only 0 Item 2.02 8-Ks
+Energy,large,E,only 0 Item 2.02 8-Ks
+Energy,large,CNQ,only 0 Item 2.02 8-Ks
+Industrials,small,DSX,only 0 Item 2.02 8-Ks
+Industrials,small,BBCP,FINRA history (same issuer) too short
+Industrials,mid,XE,only 3 Item 2.02 8-Ks
+Industrials,large,TT,FINRA history (same issuer) too short
+Real Estate,small,NHP,only 7 Item 2.02 8-Ks
+Real Estate,small,GOODO,info sector=None
+Real Estate,mid,KIM-PM,mcap None
+Real Estate,mid,TRNO,only 0 Item 2.02 8-Ks
+Real Estate,mid,CIGI,only 0 Item 2.02 8-Ks
+Real Estate,large,DLR-PJ,mcap None
+Real Estate,large,BEKE,only 0 Item 2.02 8-Ks
+Communication Services,large,APP,FINRA history (same issuer) too short
+Communication Services,large,ECHO,only 0 Item 2.02 8-Ks

@@ -1,0 +1,9 @@
+,root_split_share,in_top_splits_share
+turnover,0.8,0.9
+chg_z_q,0.04,0.4
+chg_z,0.04,0.32
+runup,0.06,0.32
+momentum,0.0,0.3
+dtc_rank,0.06,0.28
+vol60,0.0,0.04
+log_mcap,0.0,0.0
